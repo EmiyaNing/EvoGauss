@@ -1,0 +1,46 @@
+# EvoGauss core runtime.
+#
+# Verified against the GaussianFormer training image:
+#   Python 3.8.20, PyTorch 2.0.0+cu118, CUDA 11.8, cuDNN 8.7.0,
+#   NVIDIA driver >= 520.61.05.
+#
+# PyTorch cu118 wheels:
+--extra-index-url https://download.pytorch.org/whl/cu118
+# Prebuilt mmcv 2.0.1 wheel for cu118 + torch 2.0 (fallback: build from source):
+--find-links https://download.openmmlab.com/mmcv/dist/cu118/torch2.0/index.html
+
+torch==2.0.0+cu118
+torchvision==0.15.0+cu118
+
+# OpenMMLab stack
+mmengine==0.10.7
+mmcv==2.0.1
+mmsegmentation==1.0.0
+mmdet==3.0.0
+mmdet3d==1.1.1
+
+# Sparse convolution (installs cumm-cu118 0.4.11 as a dependency)
+spconv-cu118==2.3.6
+
+# Other runtime dependencies
+timm==1.0.19
+numpy==1.24.3
+Pillow==10.4.0
+opencv-python==4.12.0.88
+pyquaternion==0.9.9
+tensorboard==2.14.0
+
+# Build tools for the three CUDA extensions
+ninja==1.13.0
+
+# Notes:
+#   frnn is intentionally omitted.  The original GaussianFormer requirements
+#   listed it, but its only reference in this subset was an unused
+#   `import frnn` in DensifyOnly (model/encoder/gaussian_encoder/topk_module/
+#   topk_densify_v2.py); that import has been removed.
+#
+#   If mmcv or mmdet3d fail to build, use the OpenMMLab wheel index above or:
+#     pip install setuptools==60.2.0 wheel==0.44.0
+#
+#   For a CUDA 11.7-only machine, replace +cu118 with +cu117 and
+#   spconv-cu118 with spconv-cu117.

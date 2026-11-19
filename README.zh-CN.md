@@ -1,0 +1,216 @@
+# EvoGauss
+
+[English](README.md) | **中文**
+
+EvoGauss 是 GaussianFormer 中世界模型
+`img_voxel_react_fast_v5_img4f_lidar10f_world_model` 的最小可运行实现：
+**冻结的 React img4f 感知器 + 可训练的 Gaussian 世界解码器**。感知器使用
+当前 + 3 帧历史相机（6 相机 × 4 = 24 路）和当前 + 9 帧历史 LiDAR，输入
+704×256；世界解码器预测未来 6 个时刻（0.5 s/步，共 3 s）的占据和自车轨迹。
+
+本仓库只保留这一个模型。配置入口为
+[`configs/EvoGauss.py`](configs/EvoGauss.py)，训练/评测入口为
+[`train.py`](train.py) 与 [`eval.py`](eval.py)。
+
+### 1. 核心 Python 包版本
+
+以下版本来自本项目实际使用的 GaussianFormer 训练环境（Python 3.8 + CUDA 11.8）：
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| Python | 3.8.20 | |
+| PyTorch | **2.0.0+cu118** | `torch.version.cuda == 11.8` |
+| CUDA | **11.8** | cuDNN 8.7.0；驱动需 ≥ 520.61.05 |
+| torchvision | 0.15.0+cu118 | |
+| **mmengine** | **0.10.7** | |
+| **mmcv** | **2.0.1** | |
+| **mmsegmentation** | **1.0.0** | |
+| **mmdetection** | **3.0.0** | |
+| **mmdetection3d** | **1.1.1** | |
+| **spconv** | **2.3.6**（`spconv-cu118`） | 依赖 `cumm-cu118 0.4.11` |
+| timm | 1.0.19 | |
+| numpy | 1.24.3 | |
+| Pillow | 10.4.0 | |
+| pyquaternion | 0.9.9 | |
+| tensorboard | 2.14.0 | |
+| ninja | 1.13.0 | 编译 CUDA 扩展 |
+| setuptools | 60.2.0 | 建议；过新的 setuptools 可能导致旧版 mmcv 构建失败 |
+
+> 原仓库 `requirements.txt` 中写的是 `spconv-cu117`，但实际训练镜像是
+> **CUDA 11.8 + `spconv-cu118` 2.3.6**。本子集按实际镜像固定版本。
+> 如果你的机器只有 CUDA 11.7，可把 `+cu118` 换成 `+cu117`，
+> 并把 `spconv-cu118` 换成 `spconv-cu117`。
+>
+> 原仓库依赖列表里还有 `frnn`；本子集不需要安装。它的唯一引用是
+> `DensifyOnly` 中一个未使用的 `import frnn`，该行已在子集中删除。
+
+`requirements.txt` 已按上表写好，包含 PyTorch cu118 源和预编译 mmcv wheel 源。
+
+### 2. 安装
+
+```bash
+conda create -n evogauss python=3.8.20 -y
+conda activate evogauss
+
+# 安装核心依赖（torch/mmcv/mmengine/mmseg/mmdet/mmdet3d/spconv/...）
+pip install -r requirements.txt
+
+# 编译本仓库自带的三个 CUDA 扩展
+./build_extensions.sh
+```
+
+`build_extensions.sh` 会依次编译：
+
+1. `model/head/localagg_react` → Python 包 `local_aggregate_react`
+2. `model/encoder/gaussian_encoder/ops` → `deformable_aggregation_ext`
+3. `model/head/react_render_ops` → `_C`（tiled React renderer）
+
+要求 `nvcc` 与 PyTorch 使用的 CUDA 版本一致（本环境为 `/usr/local/cuda-11.8`）。
+如果 `pip install -r requirements.txt` 在构建 mmcv 时失败，可改用 OpenMMLab
+预编译 wheel：
+
+```bash
+pip install mmcv==2.0.1 \
+  -f https://download.openmmlab.com/mmcv/dist/cu118/torch2.0/index.html
+```
+
+### 3. 数据集放置
+
+所有路径都相对于本仓库根目录。推荐目录结构：
+
+```text
+EvoGauss/
+├── data/
+│   ├── nuscenes/                         # nuScenes 原始数据
+│   │   ├── samples/                      # 关键帧相机图像
+│   │   ├── sweeps/                       # 历史相机图像 + 历史 LiDAR
+│   │   ├── maps/
+│   │   └── v1.0-trainval/                # sample.json / scene.json（可选回退）
+│   ├── nuscenes_cam/                     # 预处理后的 sweeps 标注
+│   │   ├── nuscenes_infos_train_sweeps_occ.pkl
+│   │   └── nuscenes_infos_val_sweeps_occ.pkl
+│   ├── occ3d/
+│   │   └── gts/
+│   │       └── <scene-name>/<sample-token>/labels.npz
+│   ├── admlp/
+│   │   └── stp3_val/data_nuscene.pkl
+│   ├── occworld/
+│   │   ├── nuscenes_infos_train_temporal_v3_scene.pkl
+│   │   └── nuscenes_infos_val_temporal_v3_scene.pkl
+│   └── gt_bank/                          # 可选：GT sampling 实例库
+│       └── nuscenes_occ_train/
+└── ckpts/
+    └── img_voxel_react_occ3d_fast_v5_lidar10f_img4f.pth
+```
+
+| 内容 | 目标位置 | 来源 | 约大小 |
+|---|---|---|---|
+| nuScenes v1.0-trainval（相机 + LiDAR 的 samples/sweeps） | `data/nuscenes/` | nuScenes 官方 | ~470 GB |
+| 预处理 sweeps 标注 | `data/nuscenes_cam/*_sweeps_occ.pkl` | GaussianFormer 预处理文件 | ~690 MB |
+| Occ3D-nuScenes 占据标签 | `data/occ3d/gts/<scene>/<token>/labels.npz` | Occ3D 官方 | ~5.5 GB |
+| AD-MLP 规划状态 | `data/admlp/stp3_val/data_nuscene.pkl` | AD-MLP / ST-P3 | ~25 MB |
+| OccWorld 时序轨迹标注 | `data/occworld/*_temporal_v3_scene.pkl` | OccWorld | ~847 MB |
+| GT sampling 实例库（可选） | `data/gt_bank/nuscenes_occ_train/` | `tools/build_occ_gt_bank.py` | ~317 MB |
+
+说明：
+
+- `data/nuscenes_cam/*_sweeps_occ.pkl`、`data/admlp/...` 和
+  `data/occworld/*.pkl` 是**预处理后的标注文件**，本子集不包含生成这些 pkl 的
+  转换脚本；请从原 GaussianFormer 数据准备流程或对应上游项目获取。
+- 当前帧和未来帧标签都从 `data/occ3d/gts/<scene-name>/<sample-token>/labels.npz`
+  读取；`<scene-name>` 形如 `scene-0001`。
+- `data/nuscenes/v1.0-trainval/sample.json` 与 `scene.json` 只在标注记录缺少
+  `occ_path` 时作为回退，建议一并放入。
+- 如果数据已经在原 GaussianFormer 仓库中，可直接使用软链接，无需复制：
+
+  ```bash
+  ./setup_links.sh /path/to/GaussianFormer
+  ```
+
+  该脚本会创建 `data/nuscenes`、`data/nuscenes_cam`、`data/occ3d`、
+  `data/admlp`、`data/occworld`、`data/gt_bank` 以及 `ckpts` 的软链接。
+
+### 4. 预训练权重
+
+| 权重 | 放置位置 | 用途 |
+|---|---|---|
+| img4f 感知器（epoch 17） | `ckpts/img_voxel_react_occ3d_fast_v5_lidar10f_img4f.pth` | **必需**；世界模型的感知 warm-start |
+| 世界模型检查点 | `out/EvoGauss/epoch_*.pth`、`out/EvoGauss/latest.pth` | 训练产物；评测/恢复时通过 `--resume-from` 指定 |
+
+感知权重信息：
+
+- 大小：360,246,107 字节
+- sha256：`f2cf67421965a5276e47c56a48b318cc6094ac0542ceae410ef86135cbe511d7`
+- 严格加载 639 个感知张量（637 个 v5 权重 + 2 个时间 bias）；新增的
+  54 个 `world_decoder.*` 参数随机初始化。
+- 感知器在 6019 帧验证集、无 camera mask 下的参考指标为 mIoU 34.49 / IoU 51.58。
+
+可以用环境变量指向其他位置：
+
+```bash
+EVOGAUSS_PERCEPTION_CHECKPOINT=/path/to/perception.pth \
+python train.py --py-config configs/EvoGauss.py --work-dir out/EvoGauss
+```
+
+注意：`train.py` 和 `eval.py` 启动时都会先执行 `init_weights()`，因此**即使使用
+`--resume-from` 加载完整 world 检查点，也仍然需要感知权重文件存在**。如果只想用
+完整 world 检查点做纯评测，可以把配置中的 `model.perception_checkpoint` 设为
+`None`，这样会跳过感知文件、直接加载 world 检查点。
+
+### 5. 训练与评测
+
+```bash
+# 训练（冻结感知器，只训练 world_decoder；默认 24 轮）
+python train.py --py-config configs/EvoGauss.py --work-dir out/EvoGauss
+
+# 4 卡训练（每卡 batch size 1）
+CUDA_VISIBLE_DEVICES=0,1,2,3 python train.py \
+    --py-config configs/EvoGauss.py --work-dir out/EvoGauss
+
+# 评测单个检查点
+python eval.py --py-config configs/EvoGauss.py \
+    --resume-from out/EvoGauss/epoch_24.pth --work-dir out/EvoGauss_eval
+
+# 依次评测 work-dir 下的所有 epoch_*.pth
+python eval.py --py-config configs/EvoGauss.py \
+    --work-dir out/EvoGauss --eval-all
+```
+
+训练协议：AdamW，学习率 2e-4，200 步 warmup，余弦衰减到 0.1 倍；梯度裁剪 5；
+`batch_size=1`（React 渲染器只支持单样本）；无 camera mask；24 轮。
+
+### 6. 两个未使用的数据增强（重要）
+
+本仓库额外带了两套数据增强代码，但**都没有用于论文的最终结果**，默认关闭：
+
+| 增强 | 代码位置 | 状态 |
+|---|---|---|
+| Occupancy GT sampling（`GTBoxPaste`） | [`dataset/gt_sampling.py`](dataset/gt_sampling.py)、[`dataset/paste_geometry.py`](dataset/paste_geometry.py)、[`tools/build_occ_gt_bank.py`](tools/build_occ_gt_bank.py) | **不 work**；实验中没有产生有效增益，默认关闭 |
+| OccMixUp | [`dataset/mixup.py`](dataset/mixup.py)、[`loss/mixup_occupancy_loss.py`](loss/mixup_occupancy_loss.py) | **可以 work**，但我们没有把它写进论文，也没有用于论文结果 |
+
+具体说明：
+
+- **GT sampling 不 work。** 我们在当前实现中做了实验，它没有带来可用的增益，
+  因此 `configs/EvoGauss.py` 中 `use_gt_sampling = False`，也没有在任何论文/报告
+  结果中使用。代码保留仅供复现和后续排查。
+- **MixUp 可以 work，但没有写入论文。** `OccMixUp` 属于感知阶段的 recipe：
+  需要 `NuScenesMixUpDataset` + pipeline 中的 `OccMixUp` + `MixUpOccupancyLoss`
+  三件套。EvoGauss 的 world 配置没有接入它：世界模型需要 6 个未来帧的成对标签，
+  而现有 mixup 只处理当前帧的软目标。即使用于纯感知训练可以跑通，我们也没有把它
+  纳入论文实验。
+- 两套增强都是**训练专用**，验证 pipeline 不受影响。
+
+除非你明确要研究这两套增强，否则复现 EvoGauss/论文结果时请保持默认关闭。
+
+### 7. 摘录范围与验证边界
+
+本子集只包含 EvoGauss 模型所需的代码：感知器、world decoder、Gaussian renderer、
+数据读取/变换、损失、评测指标，以及上述两套未使用的增强。原仓库中的其他模型
+（OPUS、SparseWorld、ConvNeXt 等）、其他配置、可视化/实验脚本已移除。
+
+在当前机器上完成了静态验证：配置与原展开配置逐键一致、Python 导入闭包完整、
+`compileall` 通过、所有注册类型可解析。另外在训练镜像中完成了 CPU 侧的模型构建
+校验：总参数 30,578,831，其中 `world_decoder.*` 可训练参数 436,760（54 个张量），
+感知器参数全部冻结。由于本机没有可用的 GPU 训练环境，**仍未执行真实前向、反传、
+训练或评测**；首次使用请先在目标 GPU 机器上跑通 `./build_extensions.sh` 和一两个
+batch 的链路检查。
