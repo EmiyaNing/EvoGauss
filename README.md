@@ -14,14 +14,82 @@ waypoints at six half-second steps (up to 3 s). The paper also introduces a
 training objective that preserves pairwise distances in reliable Gaussian
 neighborhoods while allowing shared translation and rotation.
 
-The released configuration uses a frozen React perceiver with four frames
-from six cameras (704 × 256 pixels per view) and ten LiDAR sweeps. It trains
-the world decoder and evaluates occupancy without the camera mask by default.
-Its training loss covers occupancy, waypoints, and geometric offset
-regularization. The local consistency objective and the paper's epoch-19
-benchmark checkpoint are outside the scope of this release.
-[`configs/EvoGauss.py`](configs/EvoGauss.py) ·
-[`train.py`](train.py) · [`eval.py`](eval.py)
+[Paper overview](#paper-overview) ·
+[Forecasting diagnostics](#diagnosing-occupancy-forecasting) ·
+[Main results](#main-results)
+
+## Paper overview
+
+[![Figure 1. SparseWorld examples of missing initial occupancy and structural drift, alongside EvoGauss examples of multimodal initialization and local geometry preservation.](assets/paper-overview.png)](assets/paper-overview.png)
+
+**Figure 1.** EvoGauss uses camera–LiDAR perception to recover a more complete
+initial scene and trains with a local consistency objective to preserve
+reliable geometry during forecasting.
+
+<details>
+<summary>Full model architecture (Figure 3)</summary>
+
+[![Figure 3. Camera–LiDAR Gaussian initialization, recurrent scene and ego updates, and the training-only neighborhood consistency objective.](assets/paper-framework.png)](assets/paper-framework.png)
+
+The diagram shows occupancy at 1, 2, and 3 s, sampled from the six-step
+rollout. During training, the consistency loss penalizes relative changes in
+edge lengths between reliable neighbors. For actor classes, each selected
+edge connects Gaussians within the same annotated instance.
+
+</details>
+
+## Diagnosing occupancy forecasting
+
+Figure 2 examines perception quality and structural drift using fixed
+SparseWorld weights and full-space evaluation.
+
+[![Figure 2. A matched example, whole-scene mIoU for target-time perception and forecasting, and future ground-truth IoU for a shape-preserving reference and a pose-aligned forecast.](assets/paper-diagnostics.png)](assets/paper-diagnostics.png)
+
+- **Perception quality.** Both outputs are scored against the same future
+  occupancy across 150 validation scenes. At 3 s, perception with
+  observations available at the target time achieves **17.92% semantic
+  mIoU**, and forecasting from the source time achieves **11.50%**.
+- **Structural drift.** Changes in the distribution of distances between
+  points grow from 0.822 m at 1 s to 2.600 m at 3 s. To account for pose,
+  the paper transports the source prediction using ground-truth object
+  motion and rigidly aligns the forecast to this shape-preserving reference.
+  On the matched fast-object subset at 3 s, the reference reaches
+  **34.88% IoU** against future ground truth, and the aligned forecast
+  reaches **17.06%**.
+
+## Main results
+
+With the official camera mask, EvoGauss reaches **33.54% mean semantic mIoU**
+and **57.38% mean geometric IoU** on Occ3D-nuScenes. This is **3.65** and
+**3.86 percentage points** above the corresponding SparseWorld-TC-Large scores.
+
+**Table 1. Sensor-input 4D occupancy forecasting on Occ3D-nuScenes.**
+
+| Method | Input | CM | Semantic mIoU (%) ↑ at 1 / 2 / 3 s | mIoU Avg. ↑ | Geometric IoU (%) ↑ at 1 / 2 / 3 s | IoU Avg. ↑ | FPS ↑ |
+| --- | --- | :---: | ---: | ---: | ---: | ---: | ---: |
+| SparseWorld | Camera | NR | 14.93 / 13.15 / 11.51 | 13.20 | 22.96 / 22.10 / 21.05 | 22.03 | 8.00 |
+| I²-World-STC | Camera | NR | 21.67 / 18.78 / 16.47 | 18.97 | 30.55 / 28.76 / 26.99 | 28.77 | 4.21 |
+| DOME-F | Camera | NR | 24.12 / 17.41 / 13.24 | 18.25 | 35.18 / 27.90 / 23.44 | 28.84 | — |
+| DTT | Camera | NR | 24.87 / 18.30 / 15.63 | 19.60 | 38.98 / 37.45 / 31.89 | 36.11 | — |
+| COME | Camera | NR | 26.56 / 21.73 / 18.49 | 22.26 | 48.08 / 43.84 / 40.28 | 44.07 | — |
+| SparseWorld-TC-Large* | Camera | Y | 32.76 / 29.62 / 27.28 | 29.89 | 55.28 / 53.56 / 51.71 | 53.52 | 2.08 |
+| GEM | Camera | NR | 15.71 / 13.62 / 11.46 | 13.60 | 25.56 / 24.03 / 21.86 | 23.82 | — |
+| GEM (LiDAR init.) | Camera + LiDAR | NR | 18.66 / 15.93 / 13.02 | 15.87 | 31.56 / 28.94 / 25.42 | 28.64 | — |
+| EvoGauss | Camera + LiDAR | N | 28.45 / 25.27 / 22.74 | 25.49 | 46.49 / 43.04 / 39.72 | 43.08 | 9.21 |
+| **EvoGauss** | Camera + LiDAR | Y | **37.91 / 33.25 / 29.47** | **33.54** | **62.72 / 57.30 / 52.11** | **57.38** | **9.21** |
+
+CM denotes the camera mask (Y = on, N = off, NR = unverified). Avg. is the
+mean at 1, 2, and 3 s. A dash indicates an unreported FPS. * indicates the
+DINOv3-Base backbone. EvoGauss throughput was measured on one RTX 4090.
+Baseline FPS retains the original hardware and timing conventions.
+
+SparseWorld-TC-Large uses ground-truth future ego trajectories. EvoGauss
+predicts its own waypoints and uses ground-truth ego poses to align the
+predicted scene to the occupancy grid.
+
+On the open-loop planning benchmark (Table 2), the same EvoGauss checkpoint
+achieves **0.21 m mean-waypoint L2** and a **0.14% collision rate**, averaged
+over 1, 2, and 3 s.
 
 ## Demo video
 
@@ -39,6 +107,16 @@ SparseWorld panels include artificial perturbations.
 [Watch or download the full 60-second demo (MP4)](assets/evogauss-demo.mp4)
 
 ## Usage
+
+The released configuration uses a frozen React perceiver with four frames
+from six cameras (704 × 256 pixels per view) and ten LiDAR sweeps. It trains
+the world decoder and evaluates occupancy without the camera mask by default.
+Its training loss covers occupancy, waypoints, and geometric offset
+regularization. The local consistency objective and the paper's epoch-19
+benchmark checkpoint are outside the scope of this release.
+
+[`configs/EvoGauss.py`](configs/EvoGauss.py) ·
+[`train.py`](train.py) · [`eval.py`](eval.py)
 
 ### 1. Core package versions
 
