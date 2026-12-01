@@ -47,9 +47,16 @@ EvoGauss 利用相机和 LiDAR 观测初始化三维语义高斯及其特征，�
 
 ## 实验主表
 
+### 表 1 · 4D 占据预测
+
 使用官方相机掩码时，EvoGauss 在 Occ3D-nuScenes 上达到 **33.54% 平均语义 mIoU**
 和 **57.38% 平均几何 IoU**，分别比同样使用相机掩码的 SparseWorld-TC-Large
 高 **3.65** 和 **3.86 个百分点**。
+
+[![论文正文表 1。Occ3D-nuScenes 上以传感器观测为输入的 4D 占据预测，比较语义 mIoU、几何 IoU 和推理速度。](assets/paper-table-1-occupancy.png)](assets/paper-table-1-occupancy.png)
+
+<details>
+<summary>查看表 1 的文本版</summary>
 
 **表 1。Occ3D-nuScenes 上以传感器观测为输入的 4D 占据预测。**
 
@@ -71,11 +78,17 @@ CM 表示相机掩码（Y 为开启，N 为关闭，NR 为未核实）。平均�
 单张 RTX 4090 上测得。
 基线 FPS 沿用各自原始硬件和计时协议。
 
+</details>
+
 SparseWorld-TC-Large 使用未来自车轨迹真值。EvoGauss 自行预测航点，并用自车
 位姿真值将预测场景对齐到占据网格。
 
-在开环规划评测（表 2）中，EvoGauss 使用相同权重，在 1、2、3 秒上的平均
-航点 L2 误差为 **0.21 m**，平均碰撞率为 **0.14%**。
+### 表 2 · 开环运动规划
+
+EvoGauss 使用相同权重，在 1、2、3 秒上的平均航点 L2 误差为 **0.21 m**，
+平均碰撞率为 **0.14%**。
+
+[![论文正文表 2。Occ3D-nuScenes 上的开环运动规划，比较航点 L2 误差和碰撞率。](assets/paper-table-2-planning.png)](assets/paper-table-2-planning.png)
 
 ## 演示视频
 

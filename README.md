@@ -59,9 +59,16 @@ SparseWorld weights and full-space evaluation.
 
 ## Main results
 
+### Table 1 · 4D occupancy forecasting
+
 With the official camera mask, EvoGauss reaches **33.54% mean semantic mIoU**
 and **57.38% mean geometric IoU** on Occ3D-nuScenes. This is **3.65** and
 **3.86 percentage points** above the corresponding SparseWorld-TC-Large scores.
+
+[![Table 1 from the paper. Sensor-input 4D occupancy forecasting on Occ3D-nuScenes, with semantic mIoU, geometric IoU, and FPS.](assets/paper-table-1-occupancy.png)](assets/paper-table-1-occupancy.png)
+
+<details>
+<summary>Table 1 as text</summary>
 
 **Table 1. Sensor-input 4D occupancy forecasting on Occ3D-nuScenes.**
 
@@ -83,13 +90,18 @@ mean at 1, 2, and 3 s. A dash indicates an unreported FPS. * indicates the
 DINOv3-Base backbone. EvoGauss throughput was measured on one RTX 4090.
 Baseline FPS retains the original hardware and timing conventions.
 
+</details>
+
 SparseWorld-TC-Large uses ground-truth future ego trajectories. EvoGauss
 predicts its own waypoints and uses ground-truth ego poses to align the
 predicted scene to the occupancy grid.
 
-On the open-loop planning benchmark (Table 2), the same EvoGauss checkpoint
-achieves **0.21 m mean-waypoint L2** and a **0.14% collision rate**, averaged
-over 1, 2, and 3 s.
+### Table 2 · Open-loop motion planning
+
+The same EvoGauss checkpoint achieves **0.21 m mean-waypoint L2** and a
+**0.14% collision rate**, averaged over 1, 2, and 3 s.
+
+[![Table 2 from the paper. Open-loop motion planning on Occ3D-nuScenes, with waypoint L2 error and collision rates.](assets/paper-table-2-planning.png)](assets/paper-table-2-planning.png)
 
 ## Demo video
 
