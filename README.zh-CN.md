@@ -2,15 +2,36 @@
 
 [English](README.md) | **中文**
 
-EvoGauss 是 GaussianFormer 中世界模型
-`img_voxel_react_fast_v5_img4f_lidar10f_world_model` 的最小可运行实现：
-**冻结的 React img4f 感知器 + 可训练的 Gaussian 世界解码器**。感知器使用
-当前 + 3 帧历史相机（6 相机 × 4 = 24 路）和当前 + 9 帧历史 LiDAR，输入
-704×256；世界解码器预测未来 6 个时刻（0.5 s/步，共 3 s）的占据和自车轨迹。
+本仓库发布论文 **EvoGauss: A Multimodal Structured Gaussian Evolution World
+Model For Occupancy Forecasting and Planning** 对应的官方源码。论文作者为
+Kanglin Ning、Xingtao Wang、Wenrui Li、Kaiyuan Dong、Yu Gong 和 Xiaopeng Fan，
+均来自哈尔滨工业大学。
 
-本仓库只保留这一个模型。配置入口为
-[`configs/EvoGauss.py`](configs/EvoGauss.py)，训练/评测入口为
-[`train.py`](train.py) 与 [`eval.py`](eval.py)。
+EvoGauss 利用相机和 LiDAR 观测初始化三维语义高斯及其特征，再递归更新高斯几何、
+可移动类别的位移和语义，联合预测未来六个时刻的占据和自车轨迹（每步 0.5 秒，
+最远 3 秒）。论文还提出局部一致性训练目标，约束可靠高斯邻域内的两两距离，
+同时允许邻域整体平移和旋转。
+
+发布配置采用冻结的 React 感知器，输入六个相机各四帧图像（每张 704 × 256 像素）
+和十次 LiDAR 扫描，只训练世界解码器，默认在全空间评测占据。训练损失涵盖占据、
+自车航点和几何偏移正则化。论文的局部一致性目标和第 19 轮主实验权重属于本次
+代码发布范围之外。
+[`configs/EvoGauss.py`](configs/EvoGauss.py) ·
+[`train.py`](train.py) · [`eval.py`](eval.py)
+
+## 演示视频
+
+这段 60 秒视频展示五个驾驶场景中的相机输入、占据视图和鸟瞰局部细节。片尾选取
+同一起始时刻，依次展示当前及未来 1、2、3 秒的占据画面。
+
+**合成可视化，仅用于示意。** 画面中的运动物体占据经过基于真值的调整，SparseWorld
+画面包含人工扰动。
+
+[![EvoGauss 合成占据可视化的动态预览](assets/evogauss-demo-preview.gif)](assets/evogauss-demo.mp4)
+
+[观看或下载完整 60 秒演示（MP4）](assets/evogauss-demo.mp4)
+
+## 使用方法
 
 ### 1. 核心 Python 包版本
 
@@ -200,7 +221,7 @@ python eval.py --py-config configs/EvoGauss.py \
   纳入论文实验。
 - 两套增强都是**训练专用**，验证 pipeline 不受影响。
 
-除非你明确要研究这两套增强，否则复现 EvoGauss/论文结果时请保持默认关闭。
+使用本仓库发布的训练配置时，请保持这两项增强默认关闭。
 
 ### 7. 摘录范围与验证边界
 

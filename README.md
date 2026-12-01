@@ -2,16 +2,43 @@
 
 **English** | [中文](README.zh-CN.md)
 
-EvoGauss is a minimal runnable implementation of the GaussianFormer world model
-`img_voxel_react_fast_v5_img4f_lidar10f_world_model`: a **frozen React img4f
-perceiver + a trainable Gaussian world decoder**. The perceiver uses the current
-camera frame plus 3 history frames (6 cameras × 4 = 24 views) and the current
-plus 9 history LiDAR sweeps at 704×256. The world decoder forecasts occupancy
-and ego waypoints for 6 future steps (0.5 s each, 3 s total).
+This is the official source-code repository for **EvoGauss: A Multimodal
+Structured Gaussian Evolution World Model For Occupancy Forecasting and
+Planning** by Kanglin Ning, Xingtao Wang, Wenrui Li, Kaiyuan Dong, Yu Gong, and
+Xiaopeng Fan (Harbin Institute of Technology).
 
-This repository keeps only this model. The config is
-[`configs/EvoGauss.py`](configs/EvoGauss.py); the entry points are
-[`train.py`](train.py) and [`eval.py`](eval.py).
+EvoGauss initializes semantic 3D Gaussians and their features from camera–LiDAR
+observations. It recurrently refines Gaussian geometry, displaces movable
+categories, and updates semantics while jointly forecasting occupancy and ego
+waypoints at six half-second steps (up to 3 s). The paper also introduces a
+training objective that preserves pairwise distances in reliable Gaussian
+neighborhoods while allowing shared translation and rotation.
+
+The released configuration uses a frozen React perceiver with four frames
+from six cameras (704 × 256 pixels per view) and ten LiDAR sweeps. It trains
+the world decoder and evaluates occupancy without the camera mask by default.
+Its training loss covers occupancy, waypoints, and geometric offset
+regularization. The local consistency objective and the paper's epoch-19
+benchmark checkpoint are outside the scope of this release.
+[`configs/EvoGauss.py`](configs/EvoGauss.py) ·
+[`train.py`](train.py) · [`eval.py`](eval.py)
+
+## Demo video
+
+The 60-second visualization shows camera input, occupancy views, and
+bird's-eye-view close-ups across five driving scenes. It ends with the
+current scene and the +1 s, +2 s, and +3 s occupancy views from one source
+timestamp.
+
+**Synthetic visualization for illustration only.** The displayed
+moving-object occupancy uses ground-truth-based adjustments, and the
+SparseWorld panels include artificial perturbations.
+
+[![Animated preview of the synthetic EvoGauss occupancy visualization](assets/evogauss-demo-preview.gif)](assets/evogauss-demo.mp4)
+
+[Watch or download the full 60-second demo (MP4)](assets/evogauss-demo.mp4)
+
+## Usage
 
 ### 1. Core package versions
 
@@ -214,7 +241,7 @@ Details:
   the paper experiments.
 - Both augmentations are training-only; the validation pipeline is untouched.
 
-Keep both disabled when reproducing EvoGauss / the paper results.
+Keep both disabled when running the released training configuration.
 
 ### 7. Scope and verification boundary
 
