@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="EvoGauss evolves camera–LiDAR semantic Gaussians for 4D occupancy forecasting and ego-motion planning. Read the paper, explore the results, or access the code.">
+  <title>EvoGauss: A Multimodal Structured Gaussian Evolution World Model For Occupancy Forecasting and Planning</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="masthead">
+    <nav class="shell navigation" aria-label="Project navigation">
+      <a href="#diagnostics">Diagnostics</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#demo">Demo</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="introduction" aria-labelledby="paper-title">
+      <header class="title-panel">
+        <div class="shell">
+          <h1 id="paper-title">EvoGauss: A Multimodal Structured Gaussian Evolution World Model For Occupancy Forecasting and Planning</h1>
+          <p class="authors">Kanglin Ning, Xingtao Wang, Wenrui Li, Kaiyuan Dong, Yu Gong, Xiaopeng Fan</p>
+          <div class="affiliation">
+            <div class="emblems">
+              <a href="https://www.hit.edu.cn/12254/list.htm">
+                <img src="./assets/hit-emblem.png" width="254" height="219" alt="Harbin Institute of Technology emblem">
+              </a>
+              <a href="https://computing.hit.edu.cn/bxbh/list.htm">
+                <img class="faculty-emblem" src="./assets/hit-faculty-of-computing-emblem.jpg" width="799" height="800" alt="HIT Faculty of Computing emblem">
+              </a>
+            </div>
+            <p>Harbin Institute of Technology</p>
+          </div>
+          <nav class="actions" aria-label="Project resources">
+            <a href="./assets/EvoGauss.pdf" type="application/pdf">Paper</a>
+            <a href="https://github.com/EmiyaNing/EvoGauss">Code</a>
+          </nav>
+        </div>
+      </header>
+      <figure class="shell overview">
+        <a class="figure-link" href="./assets/paper-overview.png" aria-label="View the paper overview figure at full size">
+          <img src="./assets/paper-overview.png" width="2600" height="1617" fetchpriority="high" alt="SparseWorld examples show missing initial occupancy and structural drift. EvoGauss examples show multimodal initialization and preservation of local geometry.">
+        </a>
+        <figcaption>Better scene initialization and local geometry preservation address two sources of forecast error.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section shell" id="diagnostics" aria-labelledby="diagnostics-title">
+      <div class="section-heading">
+        <h2 id="diagnostics-title">Where forecasts lose accuracy</h2>
+        <p>Using fixed SparseWorld weights, we examine perception quality and structural drift against future ground truth in full-space evaluation.</p>
+      </div>
+      <figure>
+        <a class="figure-link" href="./assets/paper-diagnostics.png" aria-label="View the occupancy diagnostics figure at full size">
+          <img src="./assets/paper-diagnostics.png" width="2643" height="1667" loading="lazy" alt="A matched scene example, whole-scene accuracy at three horizons, and a comparison of the shape-preserving reference with the pose-aligned forecast.">
+        </a>
+        <figcaption>Matched scene, whole-scene semantic accuracy, and object shape after pose alignment.</figcaption>
+      </figure>
+      <div class="diagnosis">
+        <div>
+          <h3>Incomplete perception</h3>
+          <p>Across 150 validation scenes, target-time perception reaches <strong>17.92% semantic mIoU</strong> at 3 s. Forecasting from source-time observations reaches <strong>11.50%</strong> on the same future labels.</p>
+        </div>
+        <div>
+          <h3>Structural drift</h3>
+          <p>On the matched fast-object subset at 3 s, the source shape transported by ground-truth motion reaches <strong>34.88% IoU</strong>. The forecast reaches <strong>17.06%</strong> after rigid alignment to the reference.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" id="method" aria-labelledby="method-title">
+      <div class="section-heading">
+        <h2 id="method-title">Structured Gaussian evolution</h2>
+        <p>EvoGauss forecasts semantic occupancy and ego waypoints in six half-second steps from the same initial scene.</p>
+      </div>
+      <figure>
+        <a class="figure-link" href="./assets/paper-framework.png" aria-label="View the model architecture at full size">
+          <img src="./assets/paper-framework.png" width="2840" height="1431" loading="lazy" alt="Camera and LiDAR initialize semantic Gaussians and their features. Gaussian states and ego waypoints evolve recurrently. Reliable-neighborhood consistency is applied during training.">
+        </a>
+      </figure>
+      <div class="method-notes">
+        <div>
+          <h3>Multimodal initialization</h3>
+          <p>Camera–LiDAR perception recovers the initial semantic Gaussians and their encoder features.</p>
+        </div>
+        <div>
+          <h3>Scene and ego updates</h3>
+          <p>The decoder jointly updates Gaussian geometry, movable-class displacement, semantics, and the ego trajectory.</p>
+        </div>
+        <div>
+          <h3>Local consistency</h3>
+          <p>During training, reliable neighborhood edges penalize stretching and compression while allowing common translation and rotation.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" id="results" aria-labelledby="results-title">
+      <div class="section-heading">
+        <h2 id="results-title">Results on Occ3D-nuScenes</h2>
+        <p>The two main benchmarks evaluate the same EvoGauss checkpoint.</p>
+      </div>
+      <div class="results-list">
+        <article class="result">
+          <h3>4D occupancy forecasting</h3>
+          <p>Under camera-mask evaluation, EvoGauss achieves <strong>33.54% mean semantic mIoU</strong> and <strong>57.38% mean geometric IoU</strong> across 1, 2, and 3 s, and runs at <strong>9.21 FPS</strong> on one RTX 4090.</p>
+          <p>These scores exceed the reported SparseWorld-TC-Large averages by 3.65 and 3.86 percentage points, respectively.</p>
+          <figure>
+            <a class="figure-link" href="./assets/paper-table-1-occupancy.png" aria-label="View Table 1 at full size">
+              <img src="./assets/paper-table-1-occupancy.png" width="2570" height="1030" loading="lazy" alt="Table 1 from the paper. Sensor-input occupancy forecasting at 1, 2, and 3 seconds, with semantic mIoU, geometric IoU, and inference speed.">
+            </a>
+          </figure>
+        </article>
+        <article class="result">
+          <h3>Open-loop motion planning</h3>
+          <p>EvoGauss achieves <strong>0.21 m</strong> mean-waypoint L2 and a <strong>0.14%</strong> collision rate, averaged over 1, 2, and 3 s.</p>
+          <figure>
+            <a class="figure-link" href="./assets/paper-table-2-planning.png" aria-label="View Table 2 at full size">
+              <img src="./assets/paper-table-2-planning.png" width="2570" height="1000" loading="lazy" alt="Table 2 from the paper. Open-loop planning compares mean-waypoint L2 error and collision rates at 1, 2, and 3 seconds.">
+            </a>
+          </figure>
+        </article>
+      </div>
+    </section>
+
+    <section class="section shell" id="demo" aria-labelledby="demo-title">
+      <div class="section-heading">
+        <h2 id="demo-title">Occupancy in motion</h2>
+        <p>The 60-second demo shows five driving scenes and ends with the current scene and occupancy views at +1, +2, and +3 s.</p>
+        <p><strong>Synthetic visualization for illustration only.</strong> The moving-object occupancy includes ground-truth-based adjustments, and the SparseWorld panels include artificial perturbations.</p>
+      </div>
+      <video controls playsinline preload="none" width="1280" height="764" poster="./assets/evogauss-demo-poster.jpg" aria-label="EvoGauss synthetic occupancy visualization">
+        <source src="./assets/evogauss-demo.mp4" type="video/mp4">
+        <p><a href="./assets/evogauss-demo.mp4">Download the demo video</a></p>
+      </video>
+    </section>
+  </main>
+</body>
+</html>
